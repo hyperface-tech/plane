@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TAttachmentPreviewKind } from "@plane/utils";
 import { cn } from "@plane/utils";
 
@@ -19,6 +19,48 @@ type TIssueAttachmentInlinePreview = {
 };
 
 /**
+ * Whether a file is being dragged over the page.
+ *
+ * A frame takes a drop for itself, so a file dropped on a PDF or text preview would never reach the
+ * upload dropzone around it. Listening on the window in the capture phase sees the drag before any
+ * handler can stop it.
+ */
+const useIsDraggingFile = () => {
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  useEffect(() => {
+    // dragenter/dragleave fire for every element crossed; the count is back to 0 once the drag leaves the page.
+    let depth = 0;
+    const handleEnter = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      depth += 1;
+      setIsDraggingFile(true);
+    };
+    const handleLeave = () => {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setIsDraggingFile(false);
+    };
+    const handleEnd = () => {
+      depth = 0;
+      setIsDraggingFile(false);
+    };
+
+    window.addEventListener("dragenter", handleEnter, true);
+    window.addEventListener("dragleave", handleLeave, true);
+    window.addEventListener("drop", handleEnd, true);
+    window.addEventListener("dragend", handleEnd, true);
+    return () => {
+      window.removeEventListener("dragenter", handleEnter, true);
+      window.removeEventListener("dragleave", handleLeave, true);
+      window.removeEventListener("drop", handleEnd, true);
+      window.removeEventListener("dragend", handleEnd, true);
+    };
+  }, []);
+
+  return isDraggingFile;
+};
+
+/**
  * Renders a previewable attachment in the work item itself: images, PDFs, text, audio and video.
  *
  * The API serves these inline with a pinned Content-Type (text-like files as text/plain), so the
@@ -29,6 +71,8 @@ export function IssueAttachmentInlinePreview(props: TIssueAttachmentInlinePrevie
   const { kind, url, title, compact = false, className } = props;
   // state
   const [hasError, setHasError] = useState(false);
+  // hooks
+  const isDraggingFile = useIsDraggingFile();
 
   if (hasError) return null;
 
@@ -37,9 +81,10 @@ export function IssueAttachmentInlinePreview(props: TIssueAttachmentInlinePrevie
   return (
     // Attachments sit inside the upload dropzone, whose click and Enter/Space open the file
     // picker: keep the preview's own interactions (video controls, PDF toolbar) from reaching it.
+    // While a file is dragged, the preview lets it through to the dropzone.
     <div
       role="presentation"
-      className={cn("w-full", className)}
+      className={cn("w-full", isDraggingFile && "pointer-events-none", className)}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
