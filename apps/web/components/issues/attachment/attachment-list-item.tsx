@@ -7,7 +7,7 @@
 import { observer } from "mobx-react";
 
 import { useTranslation } from "@plane/i18n";
-import { DeleteOutline, MoreHorizontalOutline } from "@makeplane/propel/icons";
+import { DeleteOutline, DownloadOutline, MoreHorizontalOutline, NewTabOutline } from "@makeplane/propel/icons";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { TIssueServiceType } from "@plane/types";
 import { EIssueServiceType } from "@plane/types";
@@ -15,7 +15,15 @@ import { EIssueServiceType } from "@plane/types";
 import { Icon } from "@makeplane/propel/components/icon";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
-import { convertBytesToSize, getFileExtension, getFileName, getFileURL, renderFormattedDate } from "@plane/utils";
+import {
+  convertBytesToSize,
+  getAttachmentPreviewKind,
+  getAttachmentPreviewURL,
+  getFileExtension,
+  getFileName,
+  getFileURL,
+  renderFormattedDate,
+} from "@plane/utils";
 // components
 //
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
@@ -25,6 +33,8 @@ import { getFileIcon } from "@/components/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+// local components
+import { IssueAttachmentInlinePreview } from "./attachment-inline-preview";
 
 type TIssueAttachmentsListItem = {
   attachmentId: string;
@@ -48,20 +58,29 @@ export const IssueAttachmentsListItem = observer(function IssueAttachmentsListIt
   const fileExtension = getFileExtension(attachment?.attributes.name ?? "");
   const fileIcon = getFileIcon(fileExtension, 18);
   const fileURL = getFileURL(attachment?.asset_url ?? "");
+  // Previewable files (images, PDF, text, audio, video) render in the work item and open in the
+  // browser; anything else downloads.
+  const previewKind = getAttachmentPreviewKind(attachment?.attributes.type);
+  const previewURL = previewKind ? getAttachmentPreviewURL(fileURL) : undefined;
   // hooks
   const { isMobile } = usePlatformOS();
+
+  const openInNewTab = (url: string | undefined) => {
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   if (!attachment) return <></>;
 
   return (
-    <>
+    <div>
       <button
         type="button"
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          window.open(fileURL, "_blank");
+          openInNewTab(previewURL ?? fileURL);
         }}
+        className="w-full text-left"
       >
         <div className="group flex h-11 items-center justify-between gap-3 pr-2 pl-3 hover:bg-surface-2">
           <div className="flex items-center gap-3 truncate text-body-xs-regular">
@@ -109,26 +128,48 @@ export const IssueAttachmentsListItem = observer(function IssueAttachmentsListIt
                     <IconButton
                       variant="ghost"
                       size="sm"
-                      disabled={disabled}
                       aria-label={t("aria_labels.common.more_actions")}
                       icon={<Icon icon={MoreHorizontalOutline} />}
                     />
                   }
                 />
                 <MenuContent side="bottom" align="end">
+                  {previewURL && (
+                    <MenuItem
+                      icon={<Icon icon={NewTabOutline} />}
+                      label={t("common.actions.open_in_new_tab")}
+                      onClick={() => openInNewTab(previewURL)}
+                    />
+                  )}
                   <MenuItem
-                    icon={<Icon icon={DeleteOutline} />}
-                    label={t("common.actions.delete")}
-                    onClick={() => {
-                      toggleDeleteAttachmentModal(attachmentId);
-                    }}
+                    icon={<Icon icon={DownloadOutline} />}
+                    label={t("common.actions.download")}
+                    onClick={() => openInNewTab(fileURL)}
                   />
+                  {!disabled && (
+                    <MenuItem
+                      icon={<Icon icon={DeleteOutline} />}
+                      label={t("common.actions.delete")}
+                      onClick={() => {
+                        toggleDeleteAttachmentModal(attachmentId);
+                      }}
+                    />
+                  )}
                 </MenuContent>
               </Menu>
             </div>
           </div>
         </div>
       </button>
-    </>
+      {/* Outside the row's button, so the preview's own controls stay usable. */}
+      {previewKind && previewURL && (
+        <IssueAttachmentInlinePreview
+          kind={previewKind}
+          url={previewURL}
+          title={`${fileName}.${fileExtension}`}
+          className="px-3 pb-3"
+        />
+      )}
+    </div>
   );
 });

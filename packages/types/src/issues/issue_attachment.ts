@@ -11,6 +11,8 @@ export type TIssueAttachment = {
   attributes: {
     name: string;
     size: number;
+    // MIME type recorded at upload
+    type?: string;
   };
   asset_url: string;
   issue_id: string;

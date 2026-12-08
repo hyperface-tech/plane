@@ -13,12 +13,21 @@ import Link from "next/link";
 import { CloseOutline, WarningCircleOutline } from "@makeplane/propel/icons";
 // ui
 import { Tooltip } from "@makeplane/propel/components/tooltip";
-import { convertBytesToSize, getFileExtension, getFileName, getFileURL, renderFormattedDate } from "@plane/utils";
+import {
+  convertBytesToSize,
+  getAttachmentPreviewKind,
+  getAttachmentPreviewURL,
+  getFileExtension,
+  getFileName,
+  getFileURL,
+  renderFormattedDate,
+} from "@plane/utils";
 // icons
 //
 import { getFileIcon } from "@/components/icons";
 // components
 import { IssueAttachmentDeleteModal } from "@/components/issues/attachment/delete-attachment-modal";
+import { IssueAttachmentInlinePreview } from "@/components/issues/attachment/attachment-inline-preview";
 // helpers
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -52,6 +61,10 @@ export const IssueAttachmentsDetail = observer(function IssueAttachmentsDetail(p
   const fileExtension = getFileExtension(attachment?.asset_url ?? "");
   const fileIcon = getFileIcon(fileExtension, 28);
   const fileURL = getFileURL(attachment?.asset_url ?? "");
+  // Previewable files (images, PDF, text, audio, video) render in the tile and open in the
+  // browser; anything else downloads.
+  const previewKind = getAttachmentPreviewKind(attachment?.attributes.type);
+  const previewURL = previewKind ? getAttachmentPreviewURL(fileURL) : undefined;
   // hooks
   const { isMobile } = usePlatformOS();
 
@@ -67,49 +80,60 @@ export const IssueAttachmentsDetail = observer(function IssueAttachmentsDetail(p
           attachmentId={attachmentId}
         />
       )}
-      <div className="flex h-[60px] items-center gap-3 rounded-lg border border-subtle-1 px-4 py-2">
-        <Link
-          href={fileURL ?? ""}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex min-w-0 flex-1 items-center gap-3"
-        >
-          <div className="grid size-7 shrink-0 place-items-center">{fileIcon}</div>
-          <div className="flex min-w-0 flex-col">
-            <Tooltip label={fileName} layout="stacked" disabled={isMobile}>
-              <span className="truncate text-body-xs-medium text-primary">{fileName}</span>
-            </Tooltip>
-            <div className="flex items-center gap-2 text-caption-sm-regular text-tertiary">
-              <span>{fileExtension.toUpperCase()}</span>
-              <span>{convertBytesToSize(attachment.attributes.size)}</span>
-            </div>
-          </div>
-        </Link>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <Tooltip
-            label={`${
-              getUserDetails(attachment.updated_by)?.display_name ?? ""
-            } uploaded on ${renderFormattedDate(attachment.updated_at)}`}
-            layout="stacked"
-            disabled={isMobile}
+      <div className="flex flex-col gap-2 rounded-lg border border-subtle-1 px-4 py-2">
+        <div className="flex h-11 items-center gap-3">
+          <Link
+            href={previewURL ?? fileURL ?? ""}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-w-0 flex-1 items-center gap-3"
           >
-            <span className="grid size-6 place-items-center text-tertiary">
-              <WarningCircleOutline className="size-3.5" />
-            </span>
-          </Tooltip>
-          {!disabled && (
-            <IconButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={t("attachment.delete")}
-              showTooltip={!isMobile}
-              onClick={() => setIsDeleteIssueAttachmentModalOpen(true)}
-              icon={<Icon icon={CloseOutline} />}
-            />
-          )}
+            <div className="grid size-7 shrink-0 place-items-center">{fileIcon}</div>
+            <div className="flex min-w-0 flex-col">
+              <Tooltip label={fileName} layout="stacked" disabled={isMobile}>
+                <span className="truncate text-body-xs-medium text-primary">{fileName}</span>
+              </Tooltip>
+              <div className="flex items-center gap-2 text-caption-sm-regular text-tertiary">
+                <span>{fileExtension.toUpperCase()}</span>
+                <span>{convertBytesToSize(attachment.attributes.size)}</span>
+              </div>
+            </div>
+          </Link>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <Tooltip
+              label={`${
+                getUserDetails(attachment.updated_by)?.display_name ?? ""
+              } uploaded on ${renderFormattedDate(attachment.updated_at)}`}
+              layout="stacked"
+              disabled={isMobile}
+            >
+              <span className="grid size-6 place-items-center text-tertiary">
+                <WarningCircleOutline className="size-3.5" />
+              </span>
+            </Tooltip>
+            {!disabled && (
+              <IconButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t("attachment.delete")}
+                showTooltip={!isMobile}
+                onClick={() => setIsDeleteIssueAttachmentModalOpen(true)}
+                icon={<Icon icon={CloseOutline} />}
+              />
+            )}
+          </div>
         </div>
+        {previewKind && previewURL && (
+          <IssueAttachmentInlinePreview
+            kind={previewKind}
+            url={previewURL}
+            title={fileName}
+            compact
+            className="pb-1"
+          />
+        )}
       </div>
     </>
   );
