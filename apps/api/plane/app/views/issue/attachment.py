@@ -222,13 +222,24 @@ class IssueAttachmentV2Endpoint(BaseAPIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            # ?disposition=inline asks to open the file in the browser. Only the
+            # previewable types are served inline, with their Content-Type pinned;
+            # anything else still downloads.
+            inline = request.query_params.get("disposition") == "inline"
             storage = S3Storage(request=request)
             presigned_url = storage.generate_presigned_url(
                 object_name=asset.asset.name,
-                disposition="attachment",
+                disposition="inline" if inline else "attachment",
                 filename=asset.attributes.get("name"),
+                content_type=asset.attributes.get("type") if inline else None,
+                inline_types=settings.ATTACHMENT_PREVIEW_MIME_TYPES,
             )
-            return HttpResponseRedirect(presigned_url)
+            response = HttpResponseRedirect(presigned_url)
+            if inline:
+                # The work item shows PDF and text previews in frames. A redirect has no
+                # content of its own to frame, so it needs no X-Frame-Options.
+                response.xframe_options_exempt = True
+            return response
 
         # Get all the attachments
         issue_attachments = FileAsset.objects.filter(

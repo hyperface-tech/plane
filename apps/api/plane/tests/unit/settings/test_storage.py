@@ -253,3 +253,70 @@ class TestS3StorageObjectMetadata:
 
         assert S3Storage().get_object_metadata("ws/missing.png") is None
         assert mock_log.called is logged
+
+
+@pytest.mark.unit
+class TestS3StoragePresignedURLInlineTypes:
+    """``inline_types`` maps a claimed type to the Content-Type pinned on an inline response."""
+
+    @staticmethod
+    def _params(mock_boto3, **kwargs):
+        client = Mock()
+        client.generate_presigned_url.return_value = "https://signed.example/x"
+        mock_boto3.client.return_value = client
+        S3Storage().generate_presigned_url("ws/x", filename="x", **kwargs)
+        return client.generate_presigned_url.call_args.kwargs["Params"]
+
+    @patch("plane.settings.storage.boto3")
+    def test_default_allow_list_keeps_pdf_as_attachment(self, mock_boto3):
+        params = self._params(mock_boto3, disposition="inline", content_type="application/pdf")
+
+        assert params["ResponseContentDisposition"].startswith("attachment;")
+        assert "ResponseContentType" not in params
+
+    @pytest.mark.parametrize(
+        "claimed, served",
+        [
+            ("application/pdf", "application/pdf"),
+            ("text/markdown", "text/plain; charset=utf-8"),
+            ("APPLICATION/XML; charset=utf-8", "text/plain; charset=utf-8"),
+            ("image/png", "image/png"),
+            ("video/mp4", "video/mp4"),
+        ],
+    )
+    @patch("plane.settings.storage.boto3")
+    def test_preview_types_are_inline_with_pinned_type(self, mock_boto3, settings, claimed, served):
+        params = self._params(
+            mock_boto3,
+            disposition="inline",
+            content_type=claimed,
+            inline_types=settings.ATTACHMENT_PREVIEW_MIME_TYPES,
+        )
+
+        assert params["ResponseContentDisposition"].startswith("inline;")
+        assert params["ResponseContentType"] == served
+
+    @pytest.mark.parametrize("claimed", ["text/html", "image/svg+xml", "application/zip", None])
+    @patch("plane.settings.storage.boto3")
+    def test_other_types_download_even_with_preview_map(self, mock_boto3, settings, claimed):
+        params = self._params(
+            mock_boto3,
+            disposition="inline",
+            content_type=claimed,
+            inline_types=settings.ATTACHMENT_PREVIEW_MIME_TYPES,
+        )
+
+        assert params["ResponseContentDisposition"].startswith("attachment;")
+        assert "ResponseContentType" not in params
+
+    @patch("plane.settings.storage.boto3")
+    def test_attachment_disposition_ignores_preview_map(self, mock_boto3, settings):
+        params = self._params(
+            mock_boto3,
+            disposition="attachment",
+            content_type="application/pdf",
+            inline_types=settings.ATTACHMENT_PREVIEW_MIME_TYPES,
+        )
+
+        assert params["ResponseContentDisposition"].startswith("attachment;")
+        assert "ResponseContentType" not in params

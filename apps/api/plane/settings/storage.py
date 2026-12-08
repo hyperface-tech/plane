@@ -126,20 +126,25 @@ class S3Storage(S3Boto3Storage):
         disposition="inline",
         filename=None,
         content_type=None,
+        inline_types=None,
     ):
         """Generate a presigned URL to share an S3 object.
 
-        Inline is honoured only when ``content_type`` is in ``INLINE_SAFE_MIME_TYPES``,
-        and that type is then pinned as the response Content-Type, whatever the stored
-        object's own type is. Anything else, including SVG and HTML, or a missing type,
-        is served as an attachment.
+        Inline is honoured only when ``content_type`` is a key of ``inline_types``, a
+        mapping from the claimed type to the Content-Type pinned on the response (by
+        default each of ``INLINE_SAFE_MIME_TYPES`` to itself). The pinned type is served
+        whatever the stored object's own type is. Anything else, including SVG and HTML,
+        or a missing type, is served as an attachment.
         """
         if expiration is None:
             expiration = self.signed_url_expiration
+        if inline_types is None:
+            inline_types = {mime_type: mime_type for mime_type in settings.INLINE_SAFE_MIME_TYPES}
         params = {"Bucket": self.aws_storage_bucket_name, "Key": str(object_name)}
         content_type = content_type.split(";")[0].strip().lower() if isinstance(content_type, str) else ""
-        if disposition == "inline" and content_type in settings.INLINE_SAFE_MIME_TYPES:
-            params["ResponseContentType"] = content_type
+        served_type = inline_types.get(content_type) if disposition == "inline" else None
+        if served_type:
+            params["ResponseContentType"] = served_type
         else:
             disposition = "attachment"
         params["ResponseContentDisposition"] = self._get_content_disposition(disposition, filename)

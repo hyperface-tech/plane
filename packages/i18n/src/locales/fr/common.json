@@ -620,6 +620,7 @@
       "archive": "Archiver",
       "restore": "Restaurer",
       "delete": "Supprimer",
+      "download": "Télécharger",
       "remove_relation": "Supprimer la relation",
       "subscribe": "S’abonner",
       "unsubscribe": "Se désabonner",

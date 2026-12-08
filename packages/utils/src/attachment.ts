@@ -36,3 +36,59 @@ export const convertBytesToSize = (bytes: number) => {
 
   return size;
 };
+
+export type TAttachmentPreviewKind = "image" | "pdf" | "text" | "audio" | "video";
+
+/**
+ * Attachment types the API serves inline for `?disposition=inline`; keep in step with
+ * `ATTACHMENT_PREVIEW_MIME_TYPES` in apps/api/plane/settings/common.py. Any other type
+ * downloads even when a preview is asked for.
+ */
+const ATTACHMENT_PREVIEW_KINDS: Record<string, TAttachmentPreviewKind> = {
+  "image/jpeg": "image",
+  "image/jpg": "image",
+  "image/png": "image",
+  "image/gif": "image",
+  "image/webp": "image",
+  "application/pdf": "pdf",
+  "text/plain": "text",
+  "text/csv": "text",
+  "text/markdown": "text",
+  "text/css": "text",
+  "text/javascript": "text",
+  "text/xml": "text",
+  "application/xml": "text",
+  "application/json": "text",
+  "application/x-sql": "text",
+  "audio/mpeg": "audio",
+  "audio/wav": "audio",
+  "audio/ogg": "audio",
+  "audio/aac": "audio",
+  "audio/flac": "audio",
+  "audio/x-m4a": "audio",
+  "video/mp4": "video",
+  "video/webm": "video",
+  "video/ogg": "video",
+  "video/quicktime": "video",
+};
+
+/**
+ * @description how the browser can show an attachment of this MIME type, or undefined when it can only be downloaded
+ * @param {string | undefined} mimeType the attachment's stored type, e.g. "application/pdf; charset=binary"
+ */
+export const getAttachmentPreviewKind = (mimeType: string | undefined): TAttachmentPreviewKind | undefined => {
+  if (!mimeType) return undefined;
+  const baseType = mimeType.split(";")[0].trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(ATTACHMENT_PREVIEW_KINDS, baseType)
+    ? ATTACHMENT_PREVIEW_KINDS[baseType]
+    : undefined;
+};
+
+/**
+ * @description the URL that opens an attachment in the browser instead of downloading it
+ * @param {string | undefined} fileURL the attachment's download URL (`getFileURL(attachment.asset_url)`)
+ */
+export const getAttachmentPreviewURL = (fileURL: string | undefined): string | undefined => {
+  if (!fileURL) return undefined;
+  return `${fileURL}${fileURL.includes("?") ? "&" : "?"}disposition=inline`;
+};

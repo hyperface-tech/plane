@@ -617,6 +617,36 @@ ATTACHMENT_MIME_TYPES = [
 # type on the response). Everything else, including SVG and HTML, downloads.
 INLINE_SAFE_MIME_TYPES: frozenset[str] = frozenset(["image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"])
 
+# Issue attachment types the web app may open in the browser instead of downloading
+# (``?disposition=inline`` on the attachment endpoint), mapped to the Content-Type pinned
+# on the response. Text-like formats, including XML, JSON and Markdown, are all served
+# as text/plain, so the browser shows their source and never renders or runs it. SVG and
+# HTML stay out: they would run script on the storage origin.
+_PLAIN_TEXT = "text/plain; charset=utf-8"
+ATTACHMENT_PREVIEW_MIME_TYPES: dict[str, str] = {
+    **{mime_type: mime_type for mime_type in INLINE_SAFE_MIME_TYPES},
+    "application/pdf": "application/pdf",
+    "text/plain": _PLAIN_TEXT,
+    "text/csv": _PLAIN_TEXT,
+    "text/markdown": _PLAIN_TEXT,
+    "text/css": _PLAIN_TEXT,
+    "text/javascript": _PLAIN_TEXT,
+    "text/xml": _PLAIN_TEXT,
+    "application/xml": _PLAIN_TEXT,
+    "application/json": _PLAIN_TEXT,
+    "application/x-sql": _PLAIN_TEXT,
+    "audio/mpeg": "audio/mpeg",
+    "audio/wav": "audio/wav",
+    "audio/ogg": "audio/ogg",
+    "audio/aac": "audio/aac",
+    "audio/flac": "audio/flac",
+    "audio/x-m4a": "audio/mp4",
+    "video/mp4": "video/mp4",
+    "video/webm": "video/webm",
+    "video/ogg": "video/ogg",
+    "video/quicktime": "video/quicktime",
+}
+
 # Seed directory path
 SEED_DIR = os.path.join(BASE_DIR, "seeds")
 
