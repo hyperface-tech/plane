@@ -612,6 +612,8 @@ jobs:
             ./deployments/swarm/community/swarm.sh
 
   publish_release:
+    permissions:
+      contents: write
     # Deliberately NO status function here. The default success() gate is what
     # stops a release when any image fails: a failed build leg skips its
     # branch_merge_* job, and success() rejects a skipped need.
